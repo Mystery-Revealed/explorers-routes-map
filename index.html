@@ -1,0 +1,955 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+<title>Explorers' Routes Map — Texas History Unit 2</title>
+<meta name="description" content="Drag a timeline from 1519 to 1821 and watch explorers' routes, forts, and missions race onto a map of Texas and the Gulf. Click anything for its story." />
+<style>
+  :root{
+    --ink:#3a2a1c;
+    --ink-soft:#5c4630;
+    --parchment-1:#f4e9d6;
+    --parchment-2:#ecdcb9;
+    --paper-edge:#c9a876;
+    --accent:#8a5a2b;
+    --focus:#1a6fb0;
+
+    --spain:#a13c1c;
+    --spain-gold:#c08a2e;
+    --france:#274f74;
+    --france-soft:#7fa3c4;
+    --site:#5c4630;
+  }
+
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    font-family:"Segoe UI", Verdana, Tahoma, sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(ellipse at top left, #fbf3e2 0%, transparent 55%),
+      radial-gradient(ellipse at bottom right, #f0e0bd 0%, transparent 55%),
+      linear-gradient(160deg, var(--parchment-1), var(--parchment-2));
+    min-height:100vh;
+    line-height:1.5;
+    font-size:16px;
+  }
+
+  .visually-hidden{
+    position:absolute !important;
+    width:1px; height:1px;
+    padding:0; margin:-1px;
+    overflow:hidden;
+    clip:rect(0,0,0,0);
+    white-space:nowrap;
+    border:0;
+  }
+
+  .app-shell{
+    max-width:1040px;
+    margin:0 auto;
+    padding:14px 14px 40px;
+  }
+
+  header.app-header{ text-align:center; margin-bottom:8px; }
+  header.app-header h1{
+    font-family:Georgia, "Palatino Linotype", "Iowan Old Style", serif;
+    font-size:clamp(22px, 4vw, 32px);
+    margin:0 0 2px;
+    letter-spacing:.5px;
+  }
+  header.app-header p.lede{
+    margin:0 auto;
+    max-width:640px;
+    color:var(--ink-soft);
+    font-size:15px;
+  }
+
+  /* ---------- legend ---------- */
+  .legend{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    justify-content:center;
+    align-items:center;
+    margin:10px 0 6px;
+  }
+  .legend button.toggle{
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+    border:1.5px solid var(--paper-edge);
+    background:#fdf6e7;
+    color:var(--ink);
+    border-radius:999px;
+    padding:7px 14px;
+    font-size:14px;
+    font-weight:600;
+    cursor:pointer;
+    min-height:40px;
+  }
+  .legend button.toggle[aria-pressed="false"]{ opacity:.45; }
+  .legend button.toggle[aria-pressed="false"] .sw{ background:#bbb !important; }
+  .legend button.toggle:focus-visible,
+  .chip:focus-visible, .play:focus-visible, .card-close:focus-visible,
+  .card a:focus-visible, .marker:focus-visible{
+    outline:3px solid var(--focus);
+    outline-offset:2px;
+  }
+  .legend .sw{
+    width:22px; height:8px; border-radius:4px; display:inline-block;
+  }
+  .legend .sw.spain{ background:linear-gradient(90deg, var(--spain), var(--spain-gold)); }
+  .legend .sw.france{ background:linear-gradient(90deg, var(--france), var(--france-soft)); }
+  .legend .note{
+    font-size:12.5px; color:var(--ink-soft); width:100%; text-align:center;
+  }
+
+  /* ---------- map ---------- */
+  .map-wrap{
+    position:relative;
+    display:flex;
+    justify-content:center;
+  }
+  svg#map{
+    width:min(100%, calc((100vh - 300px) * 1.3333));
+    height:auto;
+    aspect-ratio:1000/750;
+    min-height:280px;
+    display:block;
+    border-radius:10px;
+    box-shadow:0 3px 14px rgba(58,42,28,.28);
+    background:#e9d8b4;
+  }
+  .maplabel{
+    font-family:Georgia, "Palatino Linotype", serif;
+    fill:#6b5334;
+    letter-spacing:3px;
+    opacity:.85;
+  }
+  .riverlabel{
+    font-family:Georgia, serif;
+    font-style:italic;
+    fill:#4d6a7c;
+    letter-spacing:.5px;
+  }
+  .routelabel{
+    font-family:Georgia, serif;
+    font-weight:bold;
+    font-size:15px;
+    paint-order:stroke;
+    stroke:#f2e6cb;
+    stroke-width:3.5px;
+    opacity:0;
+    transition:opacity .6s ease;
+  }
+  .routelabel.on{ opacity:1; }
+  .exitnote{
+    font-family:Georgia, serif;
+    font-style:italic;
+    font-size:12.5px;
+    fill:var(--ink-soft);
+    paint-order:stroke; stroke:#f2e6cb; stroke-width:3px;
+    opacity:0; transition:opacity .6s ease;
+  }
+  .exitnote.on{ opacity:1; }
+
+  g.route path.vis{ pointer-events:none; }
+  g.route path.hit{
+    stroke:transparent; fill:none; stroke-width:18;
+    pointer-events:stroke; cursor:pointer;
+  }
+  g.route .arrow{ opacity:0; transition:opacity .4s ease; }
+  g.route .arrow.on{ opacity:1; }
+
+  g.marker{ cursor:pointer; opacity:0; transform:scale(.2); transition:opacity .35s ease, transform .45s cubic-bezier(.45,1.7,.4,1); }
+  g.marker.on{ opacity:1; transform:scale(1); }
+  g.marker circle.badge{
+    fill:#fdf4df; stroke-width:2.5;
+    filter:drop-shadow(0 1px 2px rgba(58,42,28,.45));
+  }
+  g.marker text.glyph{ font-size:15px; }
+  g.marker text.yr{
+    font-family:Georgia, serif; font-size:11px; font-weight:bold;
+    fill:var(--ink); paint-order:stroke; stroke:#f2e6cb; stroke-width:3px;
+  }
+  g.marker:hover circle.badge, g.marker:focus-visible circle.badge{ fill:#fff; }
+
+  .layer-hidden{ display:none; }
+
+  /* ---------- controls ---------- */
+  .controls{
+    margin-top:12px;
+    background:#fdf6e7;
+    border:1.5px solid var(--paper-edge);
+    border-radius:12px;
+    padding:12px 14px 10px;
+  }
+  .slider-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+  }
+  button.play{
+    flex:0 0 auto;
+    width:48px; height:48px;
+    border-radius:50%;
+    border:2px solid var(--accent);
+    background:var(--accent);
+    color:#fff;
+    font-size:19px;
+    cursor:pointer;
+    line-height:1;
+  }
+  button.play[data-playing="true"]{ background:#fdf6e7; color:var(--accent); }
+  .slider-stack{ position:relative; flex:1 1 auto; padding-top:10px; }
+  .ticks{
+    position:absolute; left:0; right:0; top:0; height:10px;
+    pointer-events:none;
+  }
+  .ticks span{
+    position:absolute; top:2px;
+    width:7px; height:7px; margin-left:-3.5px;
+    border-radius:50%;
+    background:var(--accent);
+    opacity:.55;
+  }
+  input[type=range]{
+    -webkit-appearance:none; appearance:none;
+    width:100%; height:34px;
+    background:transparent; margin:0;
+    cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-runnable-track{
+    height:10px; border-radius:6px;
+    background:linear-gradient(90deg, #d9bf8d, #c9a876);
+    border:1px solid #b08c55;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:28px; height:28px; margin-top:-10px;
+    border-radius:50%;
+    background:radial-gradient(circle at 35% 35%, #b5732f, var(--accent));
+    border:3px solid #fdf6e7;
+    box-shadow:0 1px 4px rgba(58,42,28,.5);
+  }
+  input[type=range]::-moz-range-track{
+    height:10px; border-radius:6px;
+    background:linear-gradient(90deg, #d9bf8d, #c9a876);
+    border:1px solid #b08c55;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:24px; height:24px;
+    border-radius:50%;
+    background:radial-gradient(circle at 35% 35%, #b5732f, var(--accent));
+    border:3px solid #fdf6e7;
+    box-shadow:0 1px 4px rgba(58,42,28,.5);
+  }
+  input[type=range]:focus-visible{ outline:3px solid var(--focus); outline-offset:3px; border-radius:8px; }
+
+  .year-box{
+    flex:0 0 auto;
+    text-align:center;
+    min-width:92px;
+  }
+  .year-box .yr{
+    font-family:Georgia, serif;
+    font-size:30px; font-weight:bold;
+    font-variant-numeric:tabular-nums;
+    line-height:1.05;
+  }
+  .year-box .cap{
+    font-size:12.5px; color:var(--ink-soft); line-height:1.25;
+  }
+
+  .chips{
+    display:flex;
+    gap:6px;
+    margin-top:10px;
+    overflow-x:auto;
+    padding-bottom:4px;
+    scrollbar-width:thin;
+  }
+  .chip{
+    flex:0 0 auto;
+    border:1.5px solid var(--paper-edge);
+    background:#fff9ec;
+    border-radius:999px;
+    padding:6px 12px;
+    font-size:13.5px;
+    cursor:pointer;
+    color:var(--ink);
+    opacity:.5;
+    border-bottom-width:3px;
+    min-height:36px;
+    white-space:nowrap;
+  }
+  .chip.on{ opacity:1; font-weight:600; }
+  .chip.on[data-side="spain"]{ border-bottom-color:var(--spain); }
+  .chip.on[data-side="france"]{ border-bottom-color:var(--france); }
+  @keyframes chippulse{
+    0%{ transform:scale(1); } 45%{ transform:scale(1.12); } 100%{ transform:scale(1); }
+  }
+  .chip.pulse{ animation:chippulse .6s ease; }
+
+  /* ---------- story card ---------- */
+  .card{
+    position:fixed;
+    left:50%; bottom:18px;
+    transform:translateX(-50%);
+    width:min(560px, calc(100vw - 24px));
+    background:#fdf6e7;
+    border:2px solid var(--paper-edge);
+    border-radius:14px;
+    box-shadow:0 10px 30px rgba(40,28,15,.45);
+    padding:0 0 14px;
+    z-index:40;
+    overflow:hidden;
+  }
+  .card[hidden]{ display:none; }
+  .card .imgwrap{ aspect-ratio:16/9; background:#e5d3ab; }
+  .card .imgwrap img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .card .imgwrap[hidden]{ display:none; }
+  .card .body{ padding:12px 16px 0; }
+  .card .meta{
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+    margin-bottom:4px;
+  }
+  .card .flagchip{
+    font-size:11.5px; font-weight:700; letter-spacing:1.5px;
+    color:#fff; border-radius:5px; padding:2px 8px;
+  }
+  .card .flagchip.spain{ background:var(--spain); }
+  .card .flagchip.france{ background:var(--france); }
+  .card .yearchip{
+    font-family:Georgia, serif; font-weight:bold; font-size:14px;
+    background:#efe0bd; border-radius:5px; padding:2px 8px;
+  }
+  .card h3{
+    margin:2px 0 6px;
+    font-family:Georgia, "Palatino Linotype", serif;
+    font-size:20px;
+    line-height:1.25;
+  }
+  .card p{ margin:0 0 8px; font-size:15.5px; }
+  .card .gamelink{
+    display:inline-block;
+    background:var(--accent); color:#fff;
+    text-decoration:none;
+    border-radius:8px;
+    padding:8px 14px;
+    font-weight:600;
+    font-size:14.5px;
+    margin-top:2px;
+  }
+  .card-close{
+    position:absolute; top:8px; right:8px;
+    width:38px; height:38px;
+    border-radius:50%;
+    border:none;
+    background:rgba(30,20,10,.55);
+    color:#fff;
+    font-size:17px;
+    cursor:pointer;
+    z-index:2;
+  }
+
+  footer.app-footer{
+    text-align:center;
+    margin-top:16px;
+    font-size:13px;
+    color:var(--ink-soft);
+  }
+
+  @media (max-width:640px){
+    .app-shell{ padding:10px 8px 30px; }
+    .slider-row{ flex-wrap:wrap; }
+    .year-box{ order:-1; width:100%; display:flex; align-items:baseline; justify-content:center; gap:10px; }
+    .card{ bottom:0; width:100vw; border-radius:14px 14px 0 0; }
+    svg#map{ width:100%; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    g.marker, .routelabel, .exitnote, g.route .arrow{ transition:none !important; }
+    .chip.pulse{ animation:none; }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="app-header">
+    <h1>Explorers&rsquo; Routes Map</h1>
+    <p class="lede">Drag the timeline and watch 300 years of explorers, forts, and missions race onto the map. Click any route or marker for its story.</p>
+  </header>
+
+  <div class="legend" role="group" aria-label="Map layers">
+    <button class="toggle" id="tgSpain" aria-pressed="true"><span class="sw spain"></span>Spanish routes</button>
+    <button class="toggle" id="tgFrance" aria-pressed="true"><span class="sw france"></span>French routes</button>
+    <button class="toggle" id="tgSites" aria-pressed="true"><span aria-hidden="true">⛪🏰</span>Settlements &amp; sites</button>
+    <span class="note">Dotted outline = the shape of Texas today, for your bearings.</span>
+  </div>
+
+  <div class="map-wrap">
+  <svg id="map" viewBox="0 0 1000 750" role="img" aria-label="Map of Texas and the Gulf of Mexico showing explorer routes and settlements from 1519 to 1821. Use the timeline slider and event buttons below the map to explore.">
+    <defs>
+      <filter id="handdrawn" x="-4%" y="-4%" width="108%" height="108%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="1" seed="7" result="n"/>
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="5"/>
+      </filter>
+      <radialGradient id="sea" cx="55%" cy="45%" r="75%">
+        <stop offset="0%" stop-color="#cfd9c8"/>
+        <stop offset="60%" stop-color="#c3ccb9"/>
+        <stop offset="100%" stop-color="#b3b99f"/>
+      </radialGradient>
+      <radialGradient id="vign" cx="50%" cy="50%" r="72%">
+        <stop offset="0%" stop-color="rgba(60,40,15,0)"/>
+        <stop offset="82%" stop-color="rgba(60,40,15,0)"/>
+        <stop offset="100%" stop-color="rgba(60,40,15,0.38)"/>
+      </radialGradient>
+
+      <!-- masks that progressively reveal each route as the years pass -->
+      <mask id="m-pineda"><path class="mask" data-route="pineda" d="M 915,352 C 890,320 860,300 830,285 C 795,268 760,262 735,266 C 715,270 700,285 692,308 C 670,318 640,312 615,308 C 585,300 545,292 512,291 C 495,296 480,302 468,306 C 440,318 415,330 402,342 C 388,354 378,362 374,372 C 372,395 378,412 380,432 C 372,455 362,472 356,492 C 352,515 352,530 356,545" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/></mask>
+      <mask id="m-cabeza"><path class="mask" data-route="cabeza" d="M 462,296 C 440,315 415,330 396,348 C 380,362 368,372 352,382 C 330,392 305,388 286,376 C 260,362 235,368 205,382 C 170,398 135,412 105,428 C 75,442 48,462 28,482 L 6,500" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/></mask>
+      <mask id="m-coronado"><path class="mask" data-route="coronado" d="M 12,78 C 50,74 90,72 130,74 C 160,76 190,78 215,80 C 235,81 252,78 268,74 C 290,68 305,55 315,38 L 322,12" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/></mask>
+      <mask id="m-lasalle"><path class="mask" data-route="lasalle" d="M 996,608 C 960,600 920,594 878,590 C 850,588 830,586 815,584 C 780,575 740,555 700,528 C 660,500 615,468 570,436 C 540,415 510,395 480,380 C 455,368 435,360 418,352 L 408,347" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/></mask>
+      <mask id="m-camino"><path class="mask" data-route="camino" d="M 252,314 C 275,306 300,296 322,288 C 350,272 375,258 398,244 C 420,230 438,216 452,208 C 462,204 468,203 474,202 C 488,199 500,197 510,196" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/></mask>
+    </defs>
+
+    <!-- parchment base: gradient fallback, then optional Higgsfield texture -->
+    <rect x="0" y="0" width="1000" height="750" fill="url(#sea)"/>
+    <image id="parchTex" href="assets/parchment-texture.jpg" x="0" y="0" width="1000" height="750" preserveAspectRatio="xMidYMid slice" opacity="0.9"/>
+    <rect x="0" y="0" width="1000" height="750" fill="url(#sea)" opacity="0.55" style="mix-blend-mode:multiply"/>
+
+    <!-- faint graticule for old-map feel -->
+    <g stroke="#8b6f45" stroke-width="0.6" opacity="0.18">
+      <path d="M125,0V750M250,0V750M375,0V750M500,0V750M625,0V750M750,0V750M875,0V750"/>
+      <path d="M0,125H1000M0,250H1000M0,375H1000M0,500H1000M0,625H1000"/>
+    </g>
+
+    <!-- land -->
+    <g filter="url(#handdrawn)">
+      <path d="M 0,0 L 1000,0 L 1000,430
+        C 970,400 950,370 936,345
+        C 918,315 908,306 898,299
+        C 880,282 850,265 828,259
+        C 800,252 762,247 731,251
+        C 715,253 700,262 693,278
+        L 690,296 L 688,312 L 678,316 L 672,306
+        C 655,300 640,298 623,296
+        C 600,292 585,286 570,281
+        C 550,276 528,273 508,274
+        C 495,278 480,282 470,289
+        C 445,300 420,310 400,322
+        C 388,330 378,336 370,345
+        C 366,362 370,390 377,416
+        C 372,436 362,450 354,469
+        C 348,495 348,522 350,551
+        C 352,590 380,635 420,668
+        C 435,679 448,683 462,686
+        C 490,696 520,698 558,690
+        C 590,682 620,662 635,645
+        C 641,630 643,615 643,600
+        C 645,588 652,581 666,578
+        C 695,576 725,577 751,581
+        C 763,584 771,588 778,593
+        C 795,610 805,660 815,750
+        L 0,750 Z"
+        fill="#eedfba" opacity="0.88" style="mix-blend-mode:multiply"
+        stroke="#6b5334" stroke-width="2.2"/>
+      <!-- Cuba -->
+      <path d="M 862,568 C 880,556 905,550 935,548 C 960,546 985,548 1000,552 L 1000,568 C 970,566 940,568 915,574 C 895,578 875,578 862,568 Z"
+        fill="#eedfba" opacity="0.88" style="mix-blend-mode:multiply" stroke="#6b5334" stroke-width="2"/>
+    </g>
+
+    <!-- rivers -->
+    <g fill="none" stroke="#4d6a7c" opacity="0.55" filter="url(#handdrawn)">
+      <path d="M 685,300 C 680,260 670,230 675,190 C 680,150 668,90 672,4" stroke-width="2.4"/>
+      <path d="M 377,416 C 350,400 320,378 289,356 C 270,340 258,326 250,311 C 215,300 180,297 146,293 C 100,262 55,228 19,195" stroke-width="2.2"/>
+    </g>
+
+    <!-- Texas today, dotted -->
+    <path d="M 154,19 L 269,19 L 269,90
+      C 300,98 315,100 330,105 C 360,110 390,108 420,110 C 450,112 475,120 500,128
+      L 500,210 C 502,232 505,255 508,274
+      C 495,278 480,282 470,289 C 445,300 420,310 400,322 C 388,330 378,336 370,345 C 366,362 370,390 377,416
+      C 350,400 320,378 289,356 C 270,340 258,326 250,311 C 215,300 180,297 146,293 C 100,262 55,228 19,195
+      L 15,188 L 154,188 Z"
+      fill="none" stroke="#7a5c34" stroke-width="1.6" stroke-dasharray="3 6" opacity="0.6"/>
+
+    <!-- map labels -->
+    <g aria-hidden="true">
+      <text class="maplabel" x="565" y="415" font-size="26" text-anchor="middle">G U L F&#160;&#160;O F&#160;&#160;M E X I C O</text>
+      <text class="maplabel" x="315" y="182" font-size="21" text-anchor="middle">T E J A S</text>
+      <text class="maplabel" x="215" y="520" font-size="17" text-anchor="middle">N U E V A&#160;&#160;E S P A &#209; A</text>
+      <text class="maplabel" x="625" y="205" font-size="15" text-anchor="middle">L U I S I A N A</text>
+      <text class="maplabel" x="880" y="222" font-size="15" text-anchor="middle">L A&#160;&#160;F L O R I D A</text>
+      <text class="maplabel" x="930" y="595" font-size="13" text-anchor="middle">C U B A</text>
+      <text class="riverlabel" x="702" y="180" font-size="13" transform="rotate(84 702 180)">Mississippi</text>
+      <text class="riverlabel" x="205" y="330" font-size="13" transform="rotate(12 205 330)">R&#237;o Grande</text>
+    </g>
+
+    <!-- compass rose -->
+    <g transform="translate(880,330)" opacity="0.75" aria-hidden="true">
+      <circle r="26" fill="none" stroke="#6b5334" stroke-width="1.4"/>
+      <circle r="3" fill="#6b5334"/>
+      <path d="M0,-24 L5,-5 L0,-9 L-5,-5 Z" fill="#a13c1c" stroke="#6b5334" stroke-width="0.8"/>
+      <path d="M0,24 L5,5 L0,9 L-5,5 Z M-24,0 L-5,-5 L-9,0 L-5,5 Z M24,0 L5,-5 L9,0 L5,5 Z" fill="#e9d8b4" stroke="#6b5334" stroke-width="0.8"/>
+      <text y="-31" text-anchor="middle" font-size="13" font-family="Georgia, serif" fill="#6b5334" font-weight="bold">N</text>
+    </g>
+
+    <!-- ===== routes (masked braids draw with the slider) ===== -->
+    <g id="layerSpain">
+      <g class="route" id="r-pineda" data-event="pineda">
+        <g class="vis" mask="url(#m-pineda)" fill="none" stroke-linecap="round">
+          <path class="vis" d="M 915,352 C 890,320 860,300 830,285 C 795,268 760,262 735,266 C 715,270 700,285 692,308 C 670,318 640,312 615,308 C 585,300 545,292 512,291 C 495,296 480,302 468,306 C 440,318 415,330 402,342 C 388,354 378,362 374,372 C 372,395 378,412 380,432 C 372,455 362,472 356,492 C 352,515 352,530 356,545" stroke="#c08a2e" stroke-width="5" opacity="0.85"/>
+          <path class="vis" d="M 915,352 C 890,320 860,300 830,285 C 795,268 760,262 735,266 C 715,270 700,285 692,308 C 670,318 640,312 615,308 C 585,300 545,292 512,291 C 495,296 480,302 468,306 C 440,318 415,330 402,342 C 388,354 378,362 374,372 C 372,395 378,412 380,432 C 372,455 362,472 356,492 C 352,515 352,530 356,545" stroke="#a13c1c" stroke-width="2.2"/>
+        </g>
+        <path class="arrow" data-route="pineda" d="M 356,545 l -7,-11 l 13,-1 Z" fill="#a13c1c"/>
+        <text class="routelabel" data-route="pineda" x="610" y="292" text-anchor="middle" fill="#a13c1c">Pineda 1519</text>
+        <path class="hit" d="M 915,352 C 890,320 860,300 830,285 C 795,268 760,262 735,266 C 715,270 700,285 692,308 C 670,318 640,312 615,308 C 585,300 545,292 512,291 C 495,296 480,302 468,306 C 440,318 415,330 402,342 C 388,354 378,362 374,372 C 372,395 378,412 380,432 C 372,455 362,472 356,492 C 352,515 352,530 356,545" tabindex="-1"/>
+      </g>
+
+      <g class="route" id="r-cabeza" data-event="cabeza">
+        <g class="vis" mask="url(#m-cabeza)" fill="none" stroke-linecap="round">
+          <path class="vis" d="M 462,296 C 440,315 415,330 396,348 C 380,362 368,372 352,382 C 330,392 305,388 286,376 C 260,362 235,368 205,382 C 170,398 135,412 105,428 C 75,442 48,462 28,482 L 6,500" stroke="#c08a2e" stroke-width="4" opacity="0.85"/>
+          <path class="vis" d="M 462,296 C 440,315 415,330 396,348 C 380,362 368,372 352,382 C 330,392 305,388 286,376 C 260,362 235,368 205,382 C 170,398 135,412 105,428 C 75,442 48,462 28,482 L 6,500" stroke="#a13c1c" stroke-width="2" stroke-dasharray="0.6 6.5"/>
+        </g>
+        <path class="arrow" data-route="cabeza" d="M 6,500 l 12,-9 l 1,13 Z" fill="#a13c1c"/>
+        <text class="exitnote" data-route="cabeza" x="14" y="522">on to Mexico City &#8594;</text>
+        <text class="routelabel" data-route="cabeza" x="235" y="352" text-anchor="middle" fill="#a13c1c">Cabeza de Vaca 1528&#8211;36</text>
+        <path class="hit" d="M 462,296 C 440,315 415,330 396,348 C 380,362 368,372 352,382 C 330,392 305,388 286,376 C 260,362 235,368 205,382 C 170,398 135,412 105,428 C 75,442 48,462 28,482 L 6,500" tabindex="-1"/>
+      </g>
+
+      <g class="route" id="r-coronado" data-event="coronado">
+        <g class="vis" mask="url(#m-coronado)" fill="none" stroke-linecap="round">
+          <path class="vis" d="M 12,78 C 50,74 90,72 130,74 C 160,76 190,78 215,80 C 235,81 252,78 268,74 C 290,68 305,55 315,38 L 322,12" stroke="#c08a2e" stroke-width="4" opacity="0.85"/>
+          <path class="vis" d="M 12,78 C 50,74 90,72 130,74 C 160,76 190,78 215,80 C 235,81 252,78 268,74 C 290,68 305,55 315,38 L 322,12" stroke="#a13c1c" stroke-width="2" stroke-dasharray="8 5"/>
+        </g>
+        <path class="arrow" data-route="coronado" d="M 322,12 l -10,6 l 3,-13 Z" fill="#a13c1c"/>
+        <text class="exitnote" data-route="coronado" x="332" y="24">toward Quivira (Kansas) &#8594;</text>
+        <text class="routelabel" data-route="coronado" x="140" y="58" text-anchor="middle" fill="#a13c1c">Coronado 1541</text>
+        <path class="hit" d="M 12,78 C 50,74 90,72 130,74 C 160,76 190,78 215,80 C 235,81 252,78 268,74 C 290,68 305,55 315,38 L 322,12" tabindex="-1"/>
+      </g>
+
+      <g class="route" id="r-camino" data-event="era">
+        <g class="vis" mask="url(#m-camino)" fill="none" stroke-linecap="round">
+          <path class="vis" d="M 252,314 C 275,306 300,296 322,288 C 350,272 375,258 398,244 C 420,230 438,216 452,208 C 462,204 468,203 474,202 C 488,199 500,197 510,196" stroke="#b98b3f" stroke-width="4.5" opacity="0.8"/>
+          <path class="vis" d="M 252,314 C 275,306 300,296 322,288 C 350,272 375,258 398,244 C 420,230 438,216 452,208 C 462,204 468,203 474,202 C 488,199 500,197 510,196" stroke="#6e4a1f" stroke-width="2" stroke-dasharray="2 6"/>
+        </g>
+        <text class="routelabel" data-route="camino" x="392" y="238" text-anchor="middle" fill="#6e4a1f" transform="rotate(-17 392 238)" font-size="13.5">El Camino Real</text>
+        <path class="hit" d="M 252,314 C 275,306 300,296 322,288 C 350,272 375,258 398,244 C 420,230 438,216 452,208 C 462,204 468,203 474,202 C 488,199 500,197 510,196" tabindex="-1"/>
+      </g>
+    </g>
+
+    <g id="layerFrance">
+      <g class="route" id="r-lasalle" data-event="lasalle">
+        <g class="vis" mask="url(#m-lasalle)" fill="none" stroke-linecap="round">
+          <path class="vis" d="M 996,608 C 960,600 920,594 878,590 C 850,588 830,586 815,584 C 780,575 740,555 700,528 C 660,500 615,468 570,436 C 540,415 510,395 480,380 C 455,368 435,360 418,352 L 408,347" stroke="#7fa3c4" stroke-width="5" opacity="0.85"/>
+          <path class="vis" d="M 996,608 C 960,600 920,594 878,590 C 850,588 830,586 815,584 C 780,575 740,555 700,528 C 660,500 615,468 570,436 C 540,415 510,395 480,380 C 455,368 435,360 418,352 L 408,347" stroke="#274f74" stroke-width="2.2"/>
+        </g>
+        <path class="arrow" data-route="lasalle" d="M 408,347 l 13,-3 l -6,12 Z" fill="#274f74"/>
+        <text class="routelabel" data-route="lasalle" x="672" y="512" text-anchor="middle" fill="#274f74">&#9884; La Salle 1685</text>
+        <path class="hit" d="M 996,608 C 960,600 920,594 878,590 C 850,588 830,586 815,584 C 780,575 740,555 700,528 C 660,500 615,468 570,436 C 540,415 510,395 480,380 C 455,368 435,360 418,352 L 408,347" tabindex="-1"/>
+      </g>
+    </g>
+
+    <!-- ===== settlement / site markers ===== -->
+    <g id="layerSites">
+      <g class="marker" data-event="cabeza" data-year="1528" transform="translate(468,281)" role="button" tabindex="0" aria-label="1528, shipwreck at Galveston Island — Cabeza de Vaca. Open story card." style="transform-box:fill-box; transform-origin:center;">
+        <circle class="badge" r="13" stroke="#a13c1c"/>
+        <text class="glyph" text-anchor="middle" y="5" aria-hidden="true">&#9875;</text>
+        <text class="yr" text-anchor="middle" y="30" aria-hidden="true">1528</text>
+      </g>
+      <g class="marker" data-event="lasalle" data-year="1685" transform="translate(407,330)" role="button" tabindex="0" aria-label="1685, Fort St. Louis at Matagorda Bay — La Salle's French colony. Open story card." style="transform-box:fill-box; transform-origin:center;">
+        <circle class="badge" r="13" stroke="#274f74"/>
+        <text class="glyph" text-anchor="middle" y="5" aria-hidden="true">&#127984;</text>
+        <text class="yr" text-anchor="middle" y="30" aria-hidden="true">1685</text>
+      </g>
+      <g class="marker" data-event="tejas" data-year="1690" transform="translate(454,206)" role="button" tabindex="0" aria-label="1690, Mission San Francisco de los Tejas in East Texas. Open story card." style="transform-box:fill-box; transform-origin:center;">
+        <circle class="badge" r="13" stroke="#a13c1c"/>
+        <text class="glyph" text-anchor="middle" y="5" aria-hidden="true">&#9962;</text>
+        <text class="yr" text-anchor="middle" y="30" aria-hidden="true">1690</text>
+      </g>
+      <g class="marker" data-event="wave" data-year="1716" transform="translate(479,180)" role="button" tabindex="0" aria-label="1716, East Texas mission wave near Nacogdoches. Open story card." style="transform-box:fill-box; transform-origin:center;">
+        <circle class="badge" r="13" stroke="#a13c1c"/>
+        <text class="glyph" text-anchor="middle" y="5" aria-hidden="true">&#9962;</text>
+        <text class="yr" text-anchor="middle" y="30" aria-hidden="true">1716</text>
+      </g>
+      <g class="marker" data-event="wave" data-year="1717" transform="translate(517,192)" role="button" tabindex="0" aria-label="1717, Mission Los Adaes near the Louisiana border. Open story card." style="transform-box:fill-box; transform-origin:center;">
+        <circle class="badge" r="13" stroke="#a13c1c"/>
+        <text class="glyph" text-anchor="middle" y="5" aria-hidden="true">&#9962;</text>
+        <text class="yr" text-anchor="middle" y="30" aria-hidden="true">1717</text>
+      </g>
+      <g class="marker" data-event="sanantonio" data-year="1718" transform="translate(327,285)" role="button" tabindex="0" aria-label="1718, San Antonio founded: mission and presidio on the river. Open story card." style="transform-box:fill-box; transform-origin:center;">
+        <circle class="badge" r="15" stroke="#a13c1c"/>
+        <text class="glyph" text-anchor="middle" y="5" font-size="13" aria-hidden="true">&#9962;&#127984;</text>
+        <text class="yr" text-anchor="middle" y="32" aria-hidden="true">1718</text>
+      </g>
+    </g>
+
+    <!-- aged edge vignette + grain -->
+    <rect x="0" y="0" width="1000" height="750" fill="url(#vign)" pointer-events="none"/>
+    <rect x="4" y="4" width="992" height="742" fill="none" stroke="#6b5334" stroke-width="2.5" opacity="0.55" rx="8" pointer-events="none"/>
+  </svg>
+  </div>
+
+  <div class="controls">
+    <div class="slider-row">
+      <button class="play" id="btnPlay" data-playing="false" aria-label="Play the timeline">&#9654;</button>
+      <div class="slider-stack">
+        <div class="ticks" id="ticks" aria-hidden="true"></div>
+        <input type="range" id="year" min="1519" max="1821" step="1" value="1519"
+          aria-label="Timeline year, 1519 to 1821" />
+      </div>
+      <div class="year-box">
+        <div class="yr" id="yearNum">1519</div>
+        <div class="cap" id="yearCap">Drag to begin</div>
+      </div>
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="Timeline events — select one to jump there and read its story"></div>
+  </div>
+
+  <div class="card" id="card" role="dialog" aria-modal="false" aria-labelledby="cardTitle" hidden>
+    <button class="card-close" id="cardClose" aria-label="Close story card">&#10005;</button>
+    <div class="imgwrap" id="cardImgWrap"><img id="cardImg" src="" alt="" /></div>
+    <div class="body">
+      <div class="meta">
+        <span class="yearchip" id="cardYear"></span>
+        <span class="flagchip" id="cardFlag"></span>
+      </div>
+      <h3 id="cardTitle" tabindex="-1"></h3>
+      <div id="cardText"></div>
+      <a class="gamelink" id="cardLink" href="#" target="_blank" rel="noopener" hidden>&#9654; Play his journey</a>
+    </div>
+  </div>
+
+  <div id="live" class="visually-hidden" aria-live="polite"></div>
+
+  <footer class="app-footer">Made for 7th Grade Texas History &middot; TEKS 7.2B &middot; 7.1B</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* Set this to the Cabeza de Vaca Journey game URL once it is live.
+     The "Play his journey" link stays hidden until then. */
+  var GAME_LINKS = { cabezaJourney: "" };
+
+  var MIN_YEAR = 1519, MAX_YEAR = 1821;
+
+  var EVENTS = [
+    {
+      id:"pineda", year:1519, span:2, side:"spain", route:"pineda",
+      chip:"1519 &middot; Pineda", caption:"The coast gets a shape",
+      title:"Pineda Maps the Coast", announce:"1519 — Pineda maps the Texas coast",
+      img:"assets/vignette-pineda.jpg",
+      alt:"A small Spanish sailing ship tracing a green Gulf coastline at dawn.",
+      text:[
+        "Pineda was a Spanish sea captain sent to explore the Gulf of Mexico.",
+        "In 1519 he sailed the whole curve of the coast and drew its first map.",
+        "Texas finally had a shape on paper — and Spain claimed the coast it showed."
+      ]
+    },
+    {
+      id:"cabeza", year:1528, span:8, side:"spain", route:"cabeza",
+      chip:"1528 &middot; Cabeza de Vaca", caption:"Eight years on foot",
+      title:"Cabeza de Vaca&rsquo;s Long Walk", announce:"1528 — Cabeza de Vaca shipwrecks at Galveston Island",
+      img:"assets/vignette-wreck.jpg",
+      alt:"Survivors wade ashore from a wrecked ship on a stormy Texas beach.",
+      link:"cabezaJourney",
+      text:[
+        "Cabeza de Vaca was a Spanish officer whose ship wrecked near Galveston Island in 1528.",
+        "For eight years he walked across Texas and Mexico, trading, healing, and learning Native ways to survive.",
+        "His tales of rich lands to the north set Spain dreaming — and exploring."
+      ]
+    },
+    {
+      id:"coronado", year:1541, span:2, side:"spain", route:"coronado",
+      chip:"1541 &middot; Coronado", caption:"Chasing a golden rumor",
+      title:"Coronado Crosses the Panhandle", announce:"1541 — Coronado crosses the Texas Panhandle",
+      img:"", alt:"",
+      text:[
+        "Coronado was a Spanish governor chasing stories of golden cities — stories Cabeza de Vaca&rsquo;s tale helped spread.",
+        "In 1541 his army crossed the flat Texas Panhandle, following buffalo herds and endless sky.",
+        "He found no gold, but now Spain knew the plains and the peoples who lived there."
+      ]
+    },
+    {
+      id:"lasalle", year:1685, span:2, side:"france", route:"lasalle",
+      chip:"1685 &middot; La Salle", caption:"France takes a wrong turn",
+      title:"La Salle&rsquo;s Wrong Turn", announce:"1685 — La Salle lands at Matagorda Bay and builds Fort St. Louis",
+      img:"assets/vignette-fort-st-louis.jpg",
+      alt:"A small wooden French fort on a windy coastal prairie above a bay.",
+      text:[
+        "La Salle was a French explorer who claimed the Mississippi River for France.",
+        "Sailing back, he missed it by 400 miles and built Fort St. Louis at Matagorda Bay.",
+        "His colony failed fast — but France&rsquo;s wrong turn woke Spain up to guard Texas."
+      ]
+    },
+    {
+      id:"tejas", year:1690, span:1, side:"spain", route:null,
+      chip:"1690 &middot; First mission", caption:"Spain answers with a mission",
+      title:"San Francisco de los Tejas", announce:"1690 — Spain builds its first East Texas mission",
+      img:"assets/vignette-mission.jpg",
+      alt:"A simple wooden mission church among East Texas pines in morning light.",
+      text:[
+        "Father Dami&aacute;n Massanet built San Francisco de los Tejas, Spain&rsquo;s first East Texas mission, in 1690.",
+        "A mission was a church village meant to teach the Caddo people Spanish religion and ways.",
+        "Sickness came with the strangers, and the Caddo told them to go — but Spain would return."
+      ]
+    },
+    {
+      id:"wave", year:1716, span:5, side:"spain", route:null,
+      chip:"1716 &middot; Mission wave", caption:"The mission wave returns east",
+      title:"The Missions Return East", announce:"1716 — Spanish missions return to East Texas",
+      img:"assets/vignette-mission.jpg",
+      alt:"A wooden mission church in an East Texas pine clearing.",
+      text:[
+        "Fathers Francisco Hidalgo and Antonio Margil led Spain back into East Texas.",
+        "They built six new missions near the Caddo, backed this time by soldiers and supplies.",
+        "Missions became Spain&rsquo;s main tool for holding Texas — church, farm, and workshop in one."
+      ]
+    },
+    {
+      id:"sanantonio", year:1718, span:1, side:"spain", route:null,
+      chip:"1718 &middot; San Antonio", caption:"A town rises on the river",
+      title:"San Antonio Is Founded", announce:"1718 — San Antonio founded: mission and presidio on the river",
+      img:"assets/vignette-san-antonio.jpg",
+      alt:"Stone mission walls and a presidio rising beside a tree-lined river.",
+      text:[
+        "Spain needed a rest stop on the long road between the Rio Grande and East Texas.",
+        "In 1718 it founded Mission San Antonio de Valero and a presidio — a fort — on the river.",
+        "A town grew around them, and that mission later earned a famous nickname: the Alamo."
+      ]
+    },
+    {
+      id:"era", year:1721, span:40, side:"spain", route:"camino",
+      chip:"1721&ndash;1821 &middot; Spanish Texas", caption:"The vaquero century begins",
+      title:"Spanish Texas: The Vaquero Century", announce:"1721 — Spanish Texas grows along El Camino Real",
+      img:"", alt:"",
+      text:[
+        "For a century, Spanish Texas grew along El Camino Real — the King&rsquo;s Road.",
+        "Ranches spread across the river valleys, worked by vaqueros, the skilled riders who invented cowboy life.",
+        "In 1821 Mexico won independence from Spain, and 300 years of Spanish rule ended."
+      ]
+    }
+  ];
+
+  var byId = {};
+  EVENTS.forEach(function(e){ byId[e.id] = e; });
+
+  var slider = document.getElementById("year");
+  var yearNum = document.getElementById("yearNum");
+  var yearCap = document.getElementById("yearCap");
+  var live = document.getElementById("live");
+  var chipsWrap = document.getElementById("chips");
+  var ticksWrap = document.getElementById("ticks");
+  var btnPlay = document.getElementById("btnPlay");
+  var svg = document.getElementById("map");
+
+  var card = document.getElementById("card");
+  var cardImgWrap = document.getElementById("cardImgWrap");
+  var cardImg = document.getElementById("cardImg");
+  var cardYear = document.getElementById("cardYear");
+  var cardFlag = document.getElementById("cardFlag");
+  var cardTitle = document.getElementById("cardTitle");
+  var cardText = document.getElementById("cardText");
+  var cardLink = document.getElementById("cardLink");
+  var cardClose = document.getElementById("cardClose");
+  var lastFocus = null;
+
+  /* hide the texture image quietly if the asset isn't there yet */
+  var tex = document.getElementById("parchTex");
+  tex.addEventListener("error", function(){ tex.setAttribute("display","none"); });
+
+  /* measure the mask paths so each route can draw progressively */
+  var maskPaths = {};
+  Array.prototype.forEach.call(svg.querySelectorAll("mask path.mask"), function(p){
+    var len = p.getTotalLength();
+    p.style.strokeDasharray = len + " " + len;
+    p.style.strokeDashoffset = len;
+    maskPaths[p.getAttribute("data-route")] = { el:p, len:len };
+  });
+
+  /* build event chips + slider ticks */
+  EVENTS.forEach(function(ev){
+    var b = document.createElement("button");
+    b.className = "chip";
+    b.dataset.event = ev.id;
+    b.dataset.side = ev.side;
+    b.innerHTML = ev.chip;
+    b.setAttribute("aria-label", ev.announce + ". Jump there and open the story card.");
+    b.addEventListener("click", function(){
+      setYear(Math.min(ev.year + ev.span, MAX_YEAR));
+      openCard(ev.id, b);
+    });
+    chipsWrap.appendChild(b);
+    ev.chipEl = b;
+
+    var t = document.createElement("span");
+    t.style.left = (100 * (ev.year - MIN_YEAR) / (MAX_YEAR - MIN_YEAR)) + "%";
+    ticksWrap.appendChild(t);
+  });
+
+  var revealed = {};
+
+  function setYear(y, fromSlider){
+    y = Math.max(MIN_YEAR, Math.min(MAX_YEAR, Math.round(y)));
+    if (!fromSlider) slider.value = y;
+    yearNum.textContent = y;
+
+    var latestCap = "The Gulf before the maps";
+    var announcements = [];
+
+    EVENTS.forEach(function(ev){
+      var started = y >= ev.year;
+      var p = Math.max(0, Math.min(1, (y - ev.year) / ev.span));
+
+      if (ev.route && maskPaths[ev.route]) {
+        var m = maskPaths[ev.route];
+        m.el.style.strokeDashoffset = m.len * (1 - p);
+        var g = document.getElementById("r-" + ev.route);
+        var label = g.querySelector(".routelabel");
+        if (label) label.classList.toggle("on", p > 0.5);
+        var note = g.querySelector(".exitnote");
+        if (note) note.classList.toggle("on", p >= 1);
+        var arrow = g.querySelector(".arrow");
+        if (arrow) arrow.classList.toggle("on", p >= 1);
+        g.style.pointerEvents = started ? "auto" : "none";
+      }
+
+      ev.chipEl.classList.toggle("on", started);
+      if (started) latestCap = ev.caption;
+      if (started && !revealed[ev.id]) {
+        revealed[ev.id] = true;
+        announcements.push(ev.announce);
+        ev.chipEl.classList.add("pulse");
+        setTimeout(function(){ ev.chipEl.classList.remove("pulse"); }, 700);
+      } else if (!started && revealed[ev.id]) {
+        revealed[ev.id] = false;
+      }
+    });
+
+    Array.prototype.forEach.call(svg.querySelectorAll("g.marker"), function(mk){
+      mk.classList.toggle("on", y >= +mk.dataset.year);
+    });
+
+    if (y >= MAX_YEAR) latestCap = "1821: Mexico is independent — the Spanish era ends";
+    yearCap.textContent = latestCap;
+    slider.setAttribute("aria-valuetext", y + " — " + latestCap);
+    if (announcements.length) live.textContent = announcements.join(". ");
+  }
+
+  slider.addEventListener("input", function(){ stopPlay(); setYear(+slider.value, true); });
+
+  /* play button sweeps the years */
+  var playing = false, rafId = null, playYear = MIN_YEAR, lastT = null;
+  var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function stopPlay(){
+    playing = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    btnPlay.dataset.playing = "false";
+    btnPlay.innerHTML = "&#9654;";
+    btnPlay.setAttribute("aria-label", "Play the timeline");
+  }
+  function tick(t){
+    if (!playing) return;
+    if (lastT == null) lastT = t;
+    var dt = (t - lastT) / 1000; lastT = t;
+    playYear += dt * (reducedMotion ? 60 : 16);
+    if (playYear >= MAX_YEAR) { playYear = MAX_YEAR; setYear(playYear); stopPlay(); return; }
+    setYear(playYear);
+    rafId = requestAnimationFrame(tick);
+  }
+  btnPlay.addEventListener("click", function(){
+    if (playing) { stopPlay(); return; }
+    playing = true;
+    playYear = +slider.value >= MAX_YEAR ? MIN_YEAR : +slider.value;
+    lastT = null;
+    btnPlay.dataset.playing = "true";
+    btnPlay.innerHTML = "&#10073;&#10073;";
+    btnPlay.setAttribute("aria-label", "Pause the timeline");
+    rafId = requestAnimationFrame(tick);
+  });
+
+  /* story card */
+  function openCard(id, opener){
+    var ev = byId[id];
+    if (!ev) return;
+    lastFocus = opener || document.activeElement;
+
+    if (ev.img) {
+      cardImg.src = ev.img;
+      cardImg.alt = ev.alt;
+      cardImgWrap.hidden = false;
+    } else {
+      cardImgWrap.hidden = true;
+    }
+    cardImg.onerror = function(){ cardImgWrap.hidden = true; };
+
+    cardYear.textContent = ev.span > 2 ? ev.year + "–" + (ev.id === "era" ? 1821 : ev.year + ev.span) : ev.year;
+    cardFlag.textContent = ev.side === "france" ? "FRANCE" : "SPAIN";
+    cardFlag.className = "flagchip " + ev.side;
+    cardTitle.innerHTML = ev.title;
+    cardText.innerHTML = ev.text.map(function(s){ return "<p>" + s + "</p>"; }).join("");
+
+    if (ev.link && GAME_LINKS[ev.link]) {
+      cardLink.href = GAME_LINKS[ev.link];
+      cardLink.hidden = false;
+    } else {
+      cardLink.hidden = true;
+    }
+
+    card.hidden = false;
+    cardTitle.focus();
+  }
+  function closeCard(){
+    card.hidden = true;
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  cardClose.addEventListener("click", closeCard);
+  document.addEventListener("keydown", function(e){
+    if (e.key === "Escape" && !card.hidden) closeCard();
+  });
+
+  /* clicks on routes and markers */
+  svg.addEventListener("click", function(e){
+    var g = e.target.closest("g.route, g.marker");
+    if (!g) return;
+    var id = g.dataset.event;
+    if (g.classList.contains("route")) {
+      var ev = byId[id];
+      if (+slider.value < ev.year) return;
+    } else if (!g.classList.contains("on")) return;
+    openCard(id, g.classList.contains("marker") ? g : null);
+  });
+  svg.addEventListener("keydown", function(e){
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var g = e.target.closest("g.marker");
+    if (!g || !g.classList.contains("on")) return;
+    e.preventDefault();
+    openCard(g.dataset.event, g);
+  });
+
+  /* legend layer toggles */
+  function wireToggle(btnId, layerId){
+    var btn = document.getElementById(btnId);
+    var layer = document.getElementById(layerId);
+    btn.addEventListener("click", function(){
+      var on = btn.getAttribute("aria-pressed") === "true";
+      btn.setAttribute("aria-pressed", String(!on));
+      layer.classList.toggle("layer-hidden", on);
+    });
+  }
+  wireToggle("tgSpain", "layerSpain");
+  wireToggle("tgFrance", "layerFrance");
+  wireToggle("tgSites", "layerSites");
+
+  setYear(MIN_YEAR);
+})();
+</script>
+</body>
+</html>
