@@ -163,8 +163,12 @@
   g.route .arrow{ opacity:0; transition:opacity .4s ease; }
   g.route .arrow.on{ opacity:1; }
 
-  g.marker{ cursor:pointer; opacity:0; transform:scale(.2); transition:opacity .35s ease, transform .45s cubic-bezier(.45,1.7,.4,1); }
-  g.marker.on{ opacity:1; transform:scale(1); }
+  /* scale animation lives on an inner group: a CSS transform on the outer g
+     would override its SVG translate attribute and pile all markers at 0,0 */
+  g.marker{ cursor:pointer; opacity:0; transition:opacity .35s ease; }
+  g.marker.on{ opacity:1; }
+  g.marker .mk{ transform:scale(.2); transition:transform .45s cubic-bezier(.45,1.7,.4,1); transform-box:fill-box; transform-origin:center; }
+  g.marker.on .mk{ transform:scale(1); }
   g.marker circle.badge{
     fill:#fdf4df; stroke-width:2.5;
     filter:drop-shadow(0 1px 2px rgba(58,42,28,.45));
@@ -479,7 +483,7 @@
 
     <!-- map labels -->
     <g aria-hidden="true">
-      <text class="maplabel" x="565" y="415" font-size="26" text-anchor="middle">G U L F&#160;&#160;O F&#160;&#160;M E X I C O</text>
+      <text class="maplabel" x="615" y="430" font-size="26" text-anchor="middle">G U L F&#160;&#160;O F&#160;&#160;M E X I C O</text>
       <text class="maplabel" x="315" y="182" font-size="21" text-anchor="middle">T E J A S</text>
       <text class="maplabel" x="215" y="520" font-size="17" text-anchor="middle">N U E V A&#160;&#160;E S P A &#209; A</text>
       <text class="maplabel" x="625" y="205" font-size="15" text-anchor="middle">L U I S I A N A</text>
@@ -556,36 +560,36 @@
 
     <!-- ===== settlement / site markers ===== -->
     <g id="layerSites">
-      <g class="marker" data-event="cabeza" data-year="1528" transform="translate(466,290)" role="button" tabindex="0" aria-label="1528, shipwreck at Galveston Island — Cabeza de Vaca. Open story card." style="transform-box:fill-box; transform-origin:center;">
+      <g class="marker" data-event="cabeza" data-year="1528" transform="translate(466,290)" role="button" tabindex="0" aria-label="1528, shipwreck at Galveston Island — Cabeza de Vaca. Open story card."><g class="mk">
         <circle class="badge" r="13" stroke="#a13c1c"/>
         <text class="glyph" text-anchor="middle" y="5" aria-hidden="true">&#9875;</text>
         <text class="yr" text-anchor="middle" y="30" aria-hidden="true">1528</text>
-      </g>
-      <g class="marker" data-event="lasalle" data-year="1685" transform="translate(392,313)" role="button" tabindex="0" aria-label="1685, Fort St. Louis at Matagorda Bay — La Salle's French colony. Open story card." style="transform-box:fill-box; transform-origin:center;">
+      </g></g>
+      <g class="marker" data-event="lasalle" data-year="1685" transform="translate(392,313)" role="button" tabindex="0" aria-label="1685, Fort St. Louis at Matagorda Bay — La Salle's French colony. Open story card."><g class="mk">
         <circle class="badge" r="13" stroke="#274f74"/>
         <text class="glyph" text-anchor="middle" y="5" aria-hidden="true">&#127984;</text>
         <text class="yr" text-anchor="middle" y="30" aria-hidden="true">1685</text>
-      </g>
-      <g class="marker" data-event="tejas" data-year="1690" transform="translate(454,206)" role="button" tabindex="0" aria-label="1690, Mission San Francisco de los Tejas in East Texas. Open story card." style="transform-box:fill-box; transform-origin:center;">
+      </g></g>
+      <g class="marker" data-event="tejas" data-year="1690" transform="translate(454,206)" role="button" tabindex="0" aria-label="1690, Mission San Francisco de los Tejas in East Texas. Open story card."><g class="mk">
         <circle class="badge" r="13" stroke="#a13c1c"/>
         <text class="glyph" text-anchor="middle" y="5" aria-hidden="true">&#9962;</text>
         <text class="yr" text-anchor="middle" y="30" aria-hidden="true">1690</text>
-      </g>
-      <g class="marker" data-event="wave" data-year="1716" transform="translate(482,196)" role="button" tabindex="0" aria-label="1716, East Texas mission wave near Nacogdoches. Open story card." style="transform-box:fill-box; transform-origin:center;">
+      </g></g>
+      <g class="marker" data-event="wave" data-year="1716" transform="translate(482,196)" role="button" tabindex="0" aria-label="1716, East Texas mission wave near Nacogdoches. Open story card."><g class="mk">
         <circle class="badge" r="13" stroke="#a13c1c"/>
         <text class="glyph" text-anchor="middle" y="5" aria-hidden="true">&#9962;</text>
         <text class="yr" text-anchor="middle" y="30" aria-hidden="true">1716</text>
-      </g>
-      <g class="marker" data-event="wave" data-year="1717" transform="translate(524,200)" role="button" tabindex="0" aria-label="1717, Mission Los Adaes near the Louisiana border. Open story card." style="transform-box:fill-box; transform-origin:center;">
+      </g></g>
+      <g class="marker" data-event="wave" data-year="1717" transform="translate(524,200)" role="button" tabindex="0" aria-label="1717, Mission Los Adaes near the Louisiana border. Open story card."><g class="mk">
         <circle class="badge" r="13" stroke="#a13c1c"/>
         <text class="glyph" text-anchor="middle" y="5" aria-hidden="true">&#9962;</text>
         <text class="yr" text-anchor="middle" y="30" aria-hidden="true">1717</text>
-      </g>
-      <g class="marker" data-event="sanantonio" data-year="1718" transform="translate(327,285)" role="button" tabindex="0" aria-label="1718, San Antonio founded: mission and presidio on the river. Open story card." style="transform-box:fill-box; transform-origin:center;">
+      </g></g>
+      <g class="marker" data-event="sanantonio" data-year="1718" transform="translate(327,285)" role="button" tabindex="0" aria-label="1718, San Antonio founded: mission and presidio on the river. Open story card."><g class="mk">
         <circle class="badge" r="15" stroke="#a13c1c"/>
         <text class="glyph" text-anchor="middle" y="5" font-size="13" aria-hidden="true">&#9962;&#127984;</text>
         <text class="yr" text-anchor="middle" y="32" aria-hidden="true">1718</text>
-      </g>
+      </g></g>
     </g>
 
     <!-- aged edge vignette + grain -->
@@ -948,7 +952,9 @@
   wireToggle("tgFrance", "layerFrance");
   wireToggle("tgSites", "layerSites");
 
-  setYear(MIN_YEAR);
+  /* optional deep link: ?year=1718 opens the map at that year */
+  var startYear = parseInt(new URLSearchParams(location.search).get("year"), 10);
+  setYear(isNaN(startYear) ? MIN_YEAR : startYear);
 })();
 </script>
 </body>
